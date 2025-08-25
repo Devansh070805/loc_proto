@@ -1,18 +1,19 @@
-import React, { useState, useEffect, useRef } from 'react'; // 1. Import useRef
+import React, { useState, useEffect, useRef } from 'react';
 import { View, StyleSheet, ActivityIndicator, Alert, TouchableOpacity } from 'react-native';
 import MapView, { Marker, UrlTile, PROVIDER_DEFAULT } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { db, auth } from '../firebaseConfig';
 import { doc, onSnapshot, collection, query, where, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { MaterialIcons } from '@expo/vector-icons'; // 2. Import an icon library
+import { MaterialIcons } from '@expo/vector-icons';
 
 const HomeScreen = ({ navigation }) => {
   const [myLocation, setMyLocation] = useState(null);
   const [friends, setFriends] = useState([]);
+  const [isMapReady, setIsMapReady] = useState(false); // New state to track if map is loaded
   const currentUser = auth.currentUser;
-  const mapRef = useRef(null); // 3. Create a ref for the MapView
+  const mapRef = useRef(null);
 
-  // ... (All of your existing useEffect hooks remain the same) ...
+  // --- All existing useEffect hooks remain the same ---
   useEffect(() => {
     if (!currentUser) return;
     (async () => {
@@ -70,19 +71,32 @@ const HomeScreen = ({ navigation }) => {
     return () => unsubscribeUserDoc();
   }, [currentUser]);
 
+  // --- NEW useEffect to handle initial map animation ---
+  useEffect(() => {
+    // Check if the map is ready and we have the user's location
+    if (isMapReady && myLocation && mapRef.current) {
+      // Animate to the user's location once, when the component loads
+      mapRef.current.animateToRegion({
+        latitude: myLocation.latitude,
+        longitude: myLocation.longitude,
+        latitudeDelta: 0.0922,
+        longitudeDelta: 0.0421,
+      }, 1000);
+    }
+  }, [isMapReady, myLocation]); // This effect runs when the map becomes ready OR when the location is found
 
-  // 4. Create the function to re-center the map
   const goToMyLocation = async () => {
     const location = await Location.getCurrentPositionAsync({});
     setMyLocation(location.coords);
-    mapRef.current.animateToRegion({
-      latitude: location.coords.latitude,
-      longitude: location.coords.longitude,
-      latitudeDelta: 0.0922,
-      longitudeDelta: 0.0421,
-    }, 1000); // Animate over 1 second
+    if (mapRef.current) { // Add a check to ensure mapRef is available
+        mapRef.current.animateToRegion({
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+        latitudeDelta: 0.0922,
+        longitudeDelta: 0.0421,
+        }, 1000);
+    }
   };
-
 
   if (!myLocation) {
     return <View style={styles.container}><ActivityIndicator size="large" color="#0000ff" /></View>;
@@ -91,16 +105,12 @@ const HomeScreen = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <MapView
-        ref={mapRef} // 5. Assign the ref to the MapView
+        ref={mapRef}
         style={styles.map}
         provider={PROVIDER_DEFAULT}
         mapType="none"
-        initialRegion={{
-          latitude: myLocation.latitude,
-          longitude: myLocation.longitude,
-          latitudeDelta: 0.0922,
-          longitudeDelta: 0.0421,
-        }}
+        // We remove initialRegion and use onMapReady instead
+        onMapReady={() => setIsMapReady(true)}
       >
         <UrlTile
           urlTemplate="https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=Lf78y5YaWs89L4kzlkLd"
@@ -122,7 +132,6 @@ const HomeScreen = ({ navigation }) => {
         )}
       </MapView>
 
-      {/* 6. Add the new button */}
       <TouchableOpacity style={styles.recenterButton} onPress={goToMyLocation}>
         <MaterialIcons name="my-location" size={24} color="black" />
       </TouchableOpacity>
@@ -140,7 +149,6 @@ const styles = StyleSheet.create({
       width: '100%',
       height: '100%',
     },
-    // 7. Add styles for the new button
     recenterButton: {
       position: 'absolute',
       bottom: 30,
