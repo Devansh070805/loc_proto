@@ -8,7 +8,7 @@ import { doc, onSnapshot, getDoc } from 'firebase/firestore'; // Import getDoc
 import { auth, db } from './firebaseConfig';
 import { registerForPushNotificationsAsync } from './services/pushNotifications'; // Import our function
 
-import AppNavigator from './navigation/AppNavigator';
+import BottomTabNavigator from './navigation/BottomTabNavigator';
 import LoginScreen from './screens/LoginScreen';
 import SignUpScreen from './screens/SignUpScreen';
 import CreateProfileScreen from './screens/CreateProfileScreen';
@@ -73,7 +73,7 @@ export default function App() {
   return (
     <NavigationContainer>
       {user ? (
-        profileExists ? <AppNavigator /> : <CreateProfileScreen />
+        profileExists ? <BottomTabNavigator /> : <CreateProfileScreen />
       ) : (
         <AuthStack />
       )}

@@ -1,14 +1,11 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
-import { getAuth } from "firebase/auth";
+import { getAnalytics, isSupported } from "firebase/analytics";
+import { initializeAuth, getReactNativePersistence } from "firebase/auth"; // Corrected import
 import { getFirestore } from "firebase/firestore";
-
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
+import ReactNativeAsyncStorage from '@react-native-async-storage/async-storage'; // New import
 
 // Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: "AIzaSyAafWXP7S0E-A4iebeWpEVketHX9wo6-RY",
   authDomain: "wyb-app-71bdd.firebaseapp.com",
@@ -19,10 +16,25 @@ const firebaseConfig = {
   measurementId: "G-J2N30LGKSD"
 };
 
-// Initialize Firebase
+// Initialize Firebase App
 const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
-export const auth = getAuth(app);
+
+// 1. FIX: Conditionally initialize Analytics to prevent the DOM error
+async function initializeAnalytics() {
+  if (await isSupported()) {
+    getAnalytics(app);
+  } else {
+    console.log("Analytics skipped: Environment not supported (React Native).");
+  }
+}
+initializeAnalytics();
+
+// 2. FIX: Initialize Auth with AsyncStorage for persistence
+export const auth = initializeAuth(app, {
+  persistence: getReactNativePersistence(ReactNativeAsyncStorage)
+});
+
+// Initialize Firestore
 export const db = getFirestore(app);
 
 console.log("Firebase config loaded. Auth object is:", auth);

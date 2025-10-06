@@ -1,15 +1,35 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Button, FlatList, Alert } from 'react-native';
+import { View, Text, StyleSheet, Button, FlatList, Alert, TextInput } from 'react-native';
 import { db, auth } from '../firebaseConfig';
-import { doc, getDoc, updateDoc, arrayUnion, arrayRemove, onSnapshot, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import {
+  doc,
+  getDoc,
+  getDocs,
+  updateDoc,
+  arrayUnion,
+  arrayRemove,
+  onSnapshot,
+  collection,
+  addDoc,
+  serverTimestamp,
+  query,
+  where
+} from 'firebase/firestore';
 
-const FriendsScreen = ({ navigation }) => {
+const FriendsScreen = () => {
+  // --- Original State ---
   const [friendRequests, setFriendRequests] = useState([]);
   const [friends, setFriends] = useState([]);
   const currentUser = auth.currentUser;
 
+  // --- State for "Add Friend" UI ---
+  const [isAddingFriend, setIsAddingFriend] = useState(false); // Controls which UI to show
+  const [email, setEmail] = useState('');
+  const [foundUser, setFoundUser] = useState(null);
+
+  // --- Original Functions ---
   const fetchUsersFromUIDs = async (uids) => {
-    if (uids.length === 0) return [];
+    if (!uids || uids.length === 0) return [];
     const users = [];
     for (const uid of uids) {
       const userDoc = await getDoc(doc(db, 'users', uid));
@@ -22,12 +42,14 @@ const FriendsScreen = ({ navigation }) => {
 
   useEffect(() => {
     if (!currentUser) return;
-    const unsub = onSnapshot(doc(db, "users", currentUser.uid), async (doc) => {
-      const userData = doc.data();
-      const requestUIDs = userData.friendRequests || [];
-      setFriendRequests(await fetchUsersFromUIDs(requestUIDs));
-      const friendUIDs = userData.friends || [];
-      setFriends(await fetchUsersFromUIDs(friendUIDs));
+    const unsub = onSnapshot(doc(db, "users", currentUser.uid), async (docSnapshot) => {
+      const userData = docSnapshot.data();
+      if (userData) {
+          const requestUIDs = userData.friendRequests || [];
+          setFriendRequests(await fetchUsersFromUIDs(requestUIDs));
+          const friendUIDs = userData.friends || [];
+          setFriends(await fetchUsersFromUIDs(friendUIDs));
+      }
     });
     return () => unsub();
   }, [currentUser]);
@@ -44,7 +66,6 @@ const FriendsScreen = ({ navigation }) => {
     }
   };
 
-  // --- NEW FUNCTION ---
   const handlePing = async (friendId) => {
     try {
       await addDoc(collection(db, 'pings'), {
@@ -58,6 +79,51 @@ const FriendsScreen = ({ navigation }) => {
     }
   };
 
+
+  // --- Functions from AddFriendScreen, now part of this file ---
+  const handleSearch = async () => {
+    if (email.toLowerCase() === auth.currentUser.email) {
+      Alert.alert("You cannot add yourself as a friend.");
+      return;
+    }
+    const usersRef = collection(db, 'users');
+    const q = query(usersRef, where('email', '==', email.toLowerCase()));
+    try {
+      const querySnapshot = await getDocs(q);
+      if (querySnapshot.empty) {
+        Alert.alert('User not found.');
+        setFoundUser(null);
+      } else {
+        querySnapshot.forEach((doc) => {
+          setFoundUser({ id: doc.id, ...doc.data() });
+        });
+      }
+    } catch (error) {
+      console.error("Error searching for user:", error);
+      Alert.alert("Error", "Could not perform search.");
+    }
+  };
+
+  const handleSendRequest = async () => {
+    if (!foundUser) return;
+    const targetUserRef = doc(db, 'users', foundUser.id);
+    try {
+      await updateDoc(targetUserRef, {
+        friendRequests: arrayUnion(auth.currentUser.uid)
+      });
+      Alert.alert("Success", `Friend request sent to ${foundUser.email}!`);
+      // Go back to the friends list UI
+      setIsAddingFriend(false);
+      setEmail('');
+      setFoundUser(null);
+    } catch (error) {
+      console.error("Error sending friend request:", error);
+      Alert.alert("Error", "Could not send friend request.");
+    }
+  };
+
+
+  // --- Render Functions ---
   const renderRequestItem = ({ item }) => (
     <View style={styles.listItem}>
       <Text>{item.email}</Text>
@@ -68,31 +134,74 @@ const FriendsScreen = ({ navigation }) => {
   const renderFriendItem = ({ item }) => (
     <View style={styles.listItem}>
       <Text>{item.email}</Text>
-      {/* --- NEW BUTTON --- */}
       <Button title="Ping" onPress={() => handlePing(item.id)} />
     </View>
   );
 
+  // --- Main Return with Conditional UI ---
   return (
     <View style={styles.container}>
-      <Button title="Add New Friend" onPress={() => navigation.navigate('AddFriend')} />
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Friend Requests</Text>
-        <FlatList data={friendRequests} renderItem={renderRequestItem} keyExtractor={(item) => item.id} ListEmptyComponent={<Text>No new friend requests.</Text>} />
-      </View>
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Your Friends</Text>
-        <FlatList data={friends} renderItem={renderFriendItem} keyExtractor={(item) => item.id} ListEmptyComponent={<Text>You haven't added any friends yet.</Text>} />
-      </View>
+      {isAddingFriend ? (
+        // --- UI FOR ADDING A FRIEND ---
+        <View style={{width: '100%'}}>
+          <Text style={styles.sectionTitle}>Add a New Friend</Text>
+          <TextInput
+            placeholder="Enter friend's email"
+            value={email}
+            onChangeText={setEmail}
+            style={styles.input}
+            autoCapitalize="none"
+          />
+          <Button title="Search User" onPress={handleSearch} />
+          {foundUser && (
+            <View style={styles.resultContainer}>
+              <Text>Found user: {foundUser.email}</Text>
+              <Button title="Send Friend Request" onPress={handleSendRequest} />
+            </View>
+          )}
+          <View style={styles.cancelButton}>
+             <Button title="Cancel" color="red" onPress={() => setIsAddingFriend(false)} />
+          </View>
+        </View>
+      ) : (
+        // --- UI FOR DISPLAYING FRIENDS LISTS ---
+        <>
+          <Button title="Add New Friend" onPress={() => setIsAddingFriend(true)} />
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Friend Requests</Text>
+            <FlatList data={friendRequests} renderItem={renderRequestItem} keyExtractor={(item) => item.id} ListEmptyComponent={<Text>No new friend requests.</Text>} />
+          </View>
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Your Friends</Text>
+            <FlatList data={friends} renderItem={renderFriendItem} keyExtractor={(item) => item.id} ListEmptyComponent={<Text>You haven't added any friends yet.</Text>} />
+          </View>
+        </>
+      )}
     </View>
   );
 };
 
-const styles = StyleSheet.create({ /* Styles remain the same */
-    container: { flex: 1, padding: 20, },
-    section: { marginVertical: 20, },
-    sectionTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 10, },
+// --- MERGED STYLES from both files ---
+const styles = StyleSheet.create({
+    container: { flex: 1, padding: 20, alignItems: 'center' },
+    section: { marginVertical: 20, width: '100%' },
+    sectionTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 10, textAlign: 'center'},
     listItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 10, borderBottomWidth: 1, borderBottomColor: '#ccc', },
+    input: {
+        width: '100%',
+        padding: 10,
+        borderWidth: 1,
+        borderColor: '#ccc',
+        borderRadius: 5,
+        marginBottom: 20,
+    },
+    resultContainer: {
+        marginTop: 30,
+        alignItems: 'center',
+    },
+    cancelButton: {
+        marginTop: 40,
+    }
 });
 
 export default FriendsScreen;

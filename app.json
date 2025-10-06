@@ -15,7 +15,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.devansh.wyb",
-       "infoPlist": {
+      "infoPlist": {
         "UIBackgroundModes": [
           "location",
           "fetch",
@@ -23,7 +23,7 @@
         ],
         "NSLocationWhenInUseUsageDescription": "This app requires access to your location when open.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "This app requires access to your location even when closed.",
-        "NSLocationAlwaysUsageDescription":  "This app requires access to your location when open.",
+        "NSLocationAlwaysUsageDescription": "This app requires access to your location when open.",
         "deploymentTarget": "14"
       }
     },
@@ -45,8 +45,6 @@
       }
     },
     "plugins": [
-      "expo-localization",
-      "expo-background-fetch",
       [
         "expo-build-properties",
         {
@@ -56,7 +54,7 @@
             "buildToolsVersion": "33.0.0"
           },
           "ios": {
-            "deploymentTarget": "14.0"
+            "deploymentTarget": "15.1"
           }
         }
       ],
@@ -85,7 +83,8 @@
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }

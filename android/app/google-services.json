@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "679389575619",
+    "project_id": "wyb-app-71bdd",
+    "storage_bucket": "wyb-app-71bdd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:679389575619:android:90148dfd65a3a40bcda576",
+        "android_client_info": {
+          "package_name": "com.devansh.wyb"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCGBOpDZe5-TD0kKLia6WlwHprOQy4VA4A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

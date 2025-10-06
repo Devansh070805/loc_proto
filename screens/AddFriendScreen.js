@@ -4,6 +4,7 @@ import { db, auth } from '../firebaseConfig';
 import { collection, query, where, getDocs, doc, updateDoc, arrayUnion } from 'firebase/firestore';
 
 const AddFriendScreen = ({ navigation }) => {
+  // All your existing code remains here...
   const [email, setEmail] = useState('');
   const [foundUser, setFoundUser] = useState(null);
 
@@ -38,7 +39,7 @@ const AddFriendScreen = ({ navigation }) => {
         friendRequests: arrayUnion(auth.currentUser.uid)
       });
       Alert.alert("Success", `Friend request sent to ${foundUser.email}!`);
-      navigation.goBack();
+      navigation.goBack(); // This now works correctly
     } catch (error) {
       console.error("Error sending friend request:", error);
       Alert.alert("Error", "Could not send friend request.");
