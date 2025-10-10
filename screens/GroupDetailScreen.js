@@ -1,3 +1,4 @@
+import { auth } from '../firebaseConfig'; // <-- Add this line
 import React, { useState, useEffect } from 'react';
 import {
   View,
