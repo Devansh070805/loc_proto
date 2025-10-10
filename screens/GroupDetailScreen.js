@@ -1,15 +1,27 @@
 // screens/GroupDetailScreen.js
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert } from 'react-native';
-// You might use Firebase for fetching actual user data later
-// import { db, auth } from '../firebaseConfig';
-// import { doc, getDoc } from 'firebase/firestore';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+  TextInput,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons'; // for plus icon
 
-// Placeholder for MemberStatusIndicator component
+// --- Placeholder for MemberStatusIndicator ---
 const MemberStatusIndicator = ({ member, status }) => (
   <View style={styles.memberStatusCard}>
     <Text style={styles.memberName}>{member.name}</Text>
-    <View style={[styles.statusIndicator, { backgroundColor: status === 'available' ? 'green' : 'red' }]} />
+    <View
+      style={[
+        styles.statusIndicator,
+        { backgroundColor: status === 'available' ? 'green' : 'red' },
+      ]}
+    />
     <Text style={styles.statusText}>
       {status === 'available' ? 'Available' : 'In a Class/Private'}
     </Text>
@@ -18,40 +30,62 @@ const MemberStatusIndicator = ({ member, status }) => (
 
 const GroupDetailScreen = ({ route, navigation }) => {
   const { groupId, groupName, members: initialMembers } = route.params;
-  const [members, setMembers] = useState([]); // Will hold members with their live status
+  const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // --- New State for Invites ---
+  const [isInviting, setIsInviting] = useState(false);
+  const [email, setEmail] = useState('');
+  const [foundUser, setFoundUser] = useState(null);
+
   useEffect(() => {
-    // Simulate fetching live status for members
+    // Simulate fetching live status
     setTimeout(() => {
-      const membersWithStatus = initialMembers.map(m => ({
+      const membersWithStatus = initialMembers.map((m) => ({
         ...m,
-        status: Math.random() > 0.5 ? 'available' : 'busy' // Random status for demo
+        status: Math.random() > 0.5 ? 'available' : 'busy',
       }));
       setMembers(membersWithStatus);
       setLoading(false);
     }, 1000);
-
-    // Later: Add Firebase logic to get live status of members
-    // For each member in initialMembers, you'd fetch their live status from Firestore
-    // For example, if user status is stored in their user document or a separate 'status' collection
   }, [initialMembers]);
 
+  // --- Invite Logic (mocked for now) ---
+  const handleSearch = () => {
+    if (email.trim() === '') {
+      Alert.alert('Error', 'Please enter an email.');
+      return;
+    }
+    // Simulate finding a user
+    setTimeout(() => {
+      if (email.toLowerCase() === 'test@college.edu') {
+        setFoundUser({ id: '123', email: email.toLowerCase() });
+      } else {
+        setFoundUser(null);
+        Alert.alert('User not found.');
+      }
+    }, 500);
+  };
 
-  const renderMember = ({ item }) => (
-    <MemberStatusIndicator member={item} status={item.status} />
-  );
+  const handleSendInvite = () => {
+    if (!foundUser) return;
+    Alert.alert('Success', `Invitation sent to ${foundUser.email}!`);
+    setEmail('');
+    setFoundUser(null);
+    setIsInviting(false);
+  };
 
+  // --- Navigation Actions ---
   const handleFindSpots = () => {
-    Alert.alert("Find Spots", "Logic to find mutual free spots will go here.");
+    Alert.alert('Find Spots', 'Logic to find mutual free spots will go here.');
   };
 
   const handleSeeTimetable = () => {
-    Alert.alert("See Timetable", "Logic to view group timetable will go here.");
+    Alert.alert('See Timetable', 'Logic to view group timetable will go here.');
   };
 
   const handleGroupChat = () => {
-    navigation.navigate('GroupChat', { groupId: groupId, groupName: groupName });
+    navigation.navigate('GroupChat', { groupId, groupName });
   };
 
   if (loading) {
@@ -66,20 +100,77 @@ const GroupDetailScreen = ({ route, navigation }) => {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>{groupName}</Text>
+
+      {/* --- Add Invite Button --- */}
+      {!isInviting ? (
+        <TouchableOpacity
+          style={styles.inviteButton}
+          onPress={() => setIsInviting(true)}
+        >
+          <Ionicons name="person-add-outline" size={22} color="white" />
+          <Text style={styles.inviteButtonText}>Invite Member</Text>
+        </TouchableOpacity>
+      ) : (
+        <View style={styles.inviteContainer}>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter user's email"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+          />
+          <TouchableOpacity style={styles.searchButton} onPress={handleSearch}>
+            <Text style={styles.searchButtonText}>Search</Text>
+          </TouchableOpacity>
+
+          {foundUser && (
+            <View style={styles.foundUserBox}>
+              <Text>Found user: {foundUser.email}</Text>
+              <TouchableOpacity
+                style={styles.sendButton}
+                onPress={handleSendInvite}
+              >
+                <Text style={styles.sendButtonText}>Send Invite</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          <TouchableOpacity
+            style={styles.cancelInviteButton}
+            onPress={() => {
+              setIsInviting(false);
+              setEmail('');
+              setFoundUser(null);
+            }}
+          >
+            <Text style={styles.cancelInviteText}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* --- Member List --- */}
       <View style={styles.membersCard}>
         <FlatList
           data={members}
           keyExtractor={(item) => item.id}
-          renderItem={renderMember}
-          ListEmptyComponent={<Text style={styles.emptyText}>No members in this group.</Text>}
+          renderItem={({ item }) => (
+            <MemberStatusIndicator member={item} status={item.status} />
+          )}
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>No members in this group.</Text>
+          }
         />
       </View>
 
+      {/* --- Bottom Buttons --- */}
       <View style={styles.bottomActions}>
         <TouchableOpacity style={styles.actionButton} onPress={handleFindSpots}>
           <Text style={styles.actionButtonText}>Find Spots</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.actionButton} onPress={handleSeeTimetable}>
+        <TouchableOpacity
+          style={styles.actionButton}
+          onPress={handleSeeTimetable}
+        >
           <Text style={styles.actionButtonText}>See Timetable</Text>
         </TouchableOpacity>
       </View>
@@ -92,34 +183,17 @@ const GroupDetailScreen = ({ route, navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    backgroundColor: '#f0f2f5',
-    alignItems: 'center',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 20,
-    color: '#333',
-  },
+  container: { flex: 1, padding: 20, backgroundColor: '#f0f2f5', alignItems: 'center' },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  title: { fontSize: 24, fontWeight: 'bold', marginBottom: 20, color: '#333' },
+
   membersCard: {
     backgroundColor: 'white',
     borderRadius: 15,
     padding: 15,
     width: '100%',
-    maxHeight: '50%', // Limits height to allow other elements
+    maxHeight: '45%',
     elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
     marginBottom: 20,
   },
   memberStatusCard: {
@@ -129,27 +203,60 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#eee',
   },
-  memberName: {
-    flex: 1,
+  memberName: { flex: 1, fontSize: 16, fontWeight: '500', color: '#555' },
+  statusIndicator: { width: 12, height: 12, borderRadius: 6, marginRight: 8 },
+  statusText: { fontSize: 14, color: '#777' },
+  emptyText: { textAlign: 'center', marginTop: 10, color: '#777' },
+
+  inviteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'tomato',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 20,
+    marginBottom: 15,
+  },
+  inviteButtonText: {
+    color: 'white',
     fontSize: 16,
-    fontWeight: '500',
-    color: '#555',
+    fontWeight: '600',
+    marginLeft: 8,
   },
-  statusIndicator: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginRight: 8,
+
+  inviteContainer: {
+    backgroundColor: 'white',
+    padding: 15,
+    borderRadius: 15,
+    width: '100%',
+    marginBottom: 15,
+    elevation: 2,
   },
-  statusText: {
-    fontSize: 14,
-    color: '#777',
+  input: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 10,
   },
-  emptyText: {
-    textAlign: 'center',
+  searchButton: {
+    backgroundColor: 'tomato',
+    borderRadius: 8,
+    padding: 10,
+    alignItems: 'center',
+  },
+  searchButtonText: { color: 'white', fontWeight: '600' },
+  foundUserBox: { marginTop: 10, alignItems: 'center' },
+  sendButton: {
+    backgroundColor: 'green',
+    padding: 8,
+    borderRadius: 8,
     marginTop: 10,
-    color: '#777',
   },
+  sendButtonText: { color: 'white', fontWeight: '600' },
+  cancelInviteButton: { marginTop: 15, alignItems: 'center' },
+  cancelInviteText: { color: 'red', fontWeight: 'bold' },
+
   bottomActions: {
     flexDirection: 'row',
     justifyContent: 'space-around',
@@ -162,32 +269,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 25,
     borderRadius: 25,
     elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 1.41,
   },
-  actionButtonText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#555',
-  },
+  actionButtonText: { fontSize: 16, fontWeight: 'bold', color: '#555' },
   chatButton: {
     backgroundColor: 'white',
     paddingVertical: 15,
     paddingHorizontal: 30,
     borderRadius: 30,
     elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
   },
-  chatButtonText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: 'tomato', // Matching your tab active color
-  },
+  chatButtonText: { fontSize: 18, fontWeight: 'bold', color: 'tomato' },
 });
 
 export default GroupDetailScreen;
