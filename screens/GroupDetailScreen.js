@@ -1,4 +1,3 @@
-// screens/GroupDetailScreen.js
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -32,6 +31,8 @@ const GroupDetailScreen = ({ route, navigation }) => {
   const { groupId, groupName, members: initialMembers } = route.params;
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [groups, setGroups] = useState([]); 
+  const currentUser = auth.currentUser;
 
   // --- New State for Invites ---
   const [isInviting, setIsInviting] = useState(false);
@@ -92,7 +93,7 @@ const GroupDetailScreen = ({ route, navigation }) => {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#0000ff" />
-        <Text style={{ marginTop: 10 }}>Loading Members...</Text>
+        <Text style={{ marginTop: 10 }}>Loading Groups...</Text>
       </View>
     );
   }
@@ -189,7 +190,7 @@ const styles = StyleSheet.create({
 
   membersCard: {
     backgroundColor: 'white',
-    borderRadius: 15,
+    borderRadius: 10,
     padding: 15,
     width: '100%',
     maxHeight: '45%',
