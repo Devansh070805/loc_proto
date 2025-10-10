@@ -1,59 +1,92 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Button, Alert } from 'react-native';
-import { db, auth } from '../firebaseConfig';
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+  TextInput,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons'; // for plus icon
 
-// Placeholder GroupCard component for now
-const GroupCard = ({ group, onPress }) => (
-  <TouchableOpacity style={styles.groupCard} onPress={() => onPress(group)}>
-    <View style={styles.groupInfo}>
-      {/* Fallback to 'N/A' if group name is missing */}
-      <Text style={styles.groupName}>{group.name || 'Group N/A'}</Text> 
-      <Text style={styles.groupMembers}>{group.members?.length || 0} Members</Text>
-    </View>
-    {/* Placeholder for activity indicator - assumed active if members array is not empty */}
-    <View style={[styles.activityIndicator, { backgroundColor: group.members?.length > 1 ? '#00c853' : '#ff1744' }]} />
-  </TouchableOpacity>
+// --- Placeholder for MemberStatusIndicator ---
+const MemberStatusIndicator = ({ member, status }) => (
+  <View style={styles.memberStatusCard}>
+    <Text style={styles.memberName}>{member.name}</Text>
+    <View
+      style={[
+        styles.statusIndicator,
+        { backgroundColor: status === 'available' ? 'green' : 'red' },
+      ]}
+    />
+    <Text style={styles.statusText}>
+      {status === 'available' ? 'Available' : 'In a Class/Private'}
+    </Text>
+  </View>
 );
 
-const GroupsListScreen = ({ navigation }) => {
+const GroupDetailScreen = ({ route, navigation }) => {
+  const { groupId, groupName, members: initialMembers } = route.params;
+  const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [groups, setGroups] = useState([]); 
   const currentUser = auth.currentUser;
 
-  // --- Fetch groups the user is a member of ---
+  // --- New State for Invites ---
+  const [isInviting, setIsInviting] = useState(false);
+  const [email, setEmail] = useState('');
+  const [foundUser, setFoundUser] = useState(null);
+
   useEffect(() => {
-    if (!currentUser) {
-        setLoading(false);
-        return;
-    }
-    
-    // Query the 'groups' collection where the 'members' array contains the current user's UID
-    const q = query(
-        collection(db, 'groups'), 
-        where('members', 'array-contains', currentUser.uid)
-    );
-    
-    // Set up real-time listener
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const fetchedGroups = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setGroups(fetchedGroups);
+    // Simulate fetching live status
+    setTimeout(() => {
+      const membersWithStatus = initialMembers.map((m) => ({
+        ...m,
+        status: Math.random() > 0.5 ? 'available' : 'busy',
+      }));
+      setMembers(membersWithStatus);
       setLoading(false);
-    }, (error) => {
-        console.error("Error fetching groups:", error);
-        setLoading(false);
-    });
+    }, 1000);
+  }, [initialMembers]);
 
-    return () => unsubscribe();
-  }, [currentUser]);
-
-  const handleGroupPress = (group) => {
-    // Navigate to GroupDetail, passing the group ID and member UIDs
-    navigation.navigate('GroupDetail', { groupId: group.id, groupName: group.name, memberUids: group.members });
+  // --- Invite Logic (mocked for now) ---
+  const handleSearch = () => {
+    if (email.trim() === '') {
+      Alert.alert('Error', 'Please enter an email.');
+      return;
+    }
+    // Simulate finding a user
+    setTimeout(() => {
+      if (email.toLowerCase() === 'test@college.edu') {
+        setFoundUser({ id: '123', email: email.toLowerCase() });
+      } else {
+        setFoundUser(null);
+        Alert.alert('User not found.');
+      }
+    }, 500);
   };
 
-  const handleJoinNewGroup = () => {
-    Alert.alert("Join Group", "Logic to search for and join new groups will go here.");
+  const handleSendInvite = () => {
+    if (!foundUser) return;
+    Alert.alert('Success', `Invitation sent to ${foundUser.email}!`);
+    setEmail('');
+    setFoundUser(null);
+    setIsInviting(false);
+  };
+
+  // --- Navigation Actions ---
+  const handleFindSpots = () => {
+    Alert.alert('Find Spots', 'Logic to find mutual free spots will go here.');
+  };
+
+  const handleSeeTimetable = () => {
+    Alert.alert('See Timetable', 'Logic to view group timetable will go here.');
+  };
+
+  const handleGroupChat = () => {
+    navigation.navigate('GroupChat', { groupId, groupName });
   };
 
   if (loading) {
@@ -67,73 +100,186 @@ const GroupsListScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      {/* Using a standard button here, or integrate with MaterialIcons if preferred */}
-      <Button 
-          title="Create or Join New Group" 
-          onPress={handleJoinNewGroup} 
-          color="#007AFF" // Accent color
-      />
-      <View style={{ height: 10 }} />
-      <FlatList
-        data={groups}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <GroupCard group={item} onPress={handleGroupPress} />}
-        ListEmptyComponent={<Text style={styles.emptyText}>No groups found. Join or create one!</Text>}
-      />
+      <Text style={styles.title}>{groupName}</Text>
+
+      {/* --- Add Invite Button --- */}
+      {!isInviting ? (
+        <TouchableOpacity
+          style={styles.inviteButton}
+          onPress={() => setIsInviting(true)}
+        >
+          <Ionicons name="person-add-outline" size={22} color="white" />
+          <Text style={styles.inviteButtonText}>Invite Member</Text>
+        </TouchableOpacity>
+      ) : (
+        <View style={styles.inviteContainer}>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter user's email"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+          />
+          <TouchableOpacity style={styles.searchButton} onPress={handleSearch}>
+            <Text style={styles.searchButtonText}>Search</Text>
+          </TouchableOpacity>
+
+          {foundUser && (
+            <View style={styles.foundUserBox}>
+              <Text>Found user: {foundUser.email}</Text>
+              <TouchableOpacity
+                style={styles.sendButton}
+                onPress={handleSendInvite}
+              >
+                <Text style={styles.sendButtonText}>Send Invite</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          <TouchableOpacity
+            style={styles.cancelInviteButton}
+            onPress={() => {
+              setIsInviting(false);
+              setEmail('');
+              setFoundUser(null);
+            }}
+          >
+            <Text style={styles.cancelInviteText}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* --- Member List --- */}
+      <View style={styles.membersCard}>
+        <FlatList
+          data={members}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <MemberStatusIndicator member={item} status={item.status} />
+          )}
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>No members in this group.</Text>
+          }
+        />
+      </View>
+
+      {/* --- Bottom Buttons --- */}
+      <View style={styles.bottomActions}>
+        <TouchableOpacity style={styles.actionButton} onPress={handleFindSpots}>
+          <Text style={styles.actionButtonText}>Find Spots</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.actionButton}
+          onPress={handleSeeTimetable}
+        >
+          <Text style={styles.actionButtonText}>See Timetable</Text>
+        </TouchableOpacity>
+      </View>
+
+      <TouchableOpacity style={styles.chatButton} onPress={handleGroupChat}>
+        <Text style={styles.chatButtonText}>Open Group Chat</Text>
+      </TouchableOpacity>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 10,
-    backgroundColor: '#f0f2f5',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  groupCard: {
+  container: { flex: 1, padding: 20, backgroundColor: '#f0f2f5', alignItems: 'center' },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  title: { fontSize: 24, fontWeight: 'bold', marginBottom: 20, color: '#333' },
+
+  membersCard: {
     backgroundColor: 'white',
     borderRadius: 10,
     padding: 15,
-    marginVertical: 8,
+    width: '100%',
+    maxHeight: '45%',
+    elevation: 3,
+    marginBottom: 20,
+  },
+  memberStatusCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 1.41,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
   },
-  groupInfo: {
-    flex: 1,
+  memberName: { flex: 1, fontSize: 16, fontWeight: '500', color: '#555' },
+  statusIndicator: { width: 12, height: 12, borderRadius: 6, marginRight: 8 },
+  statusText: { fontSize: 14, color: '#777' },
+  emptyText: { textAlign: 'center', marginTop: 10, color: '#777' },
+
+  inviteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'tomato',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 20,
+    marginBottom: 15,
   },
-  groupName: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
-  },
-  groupMembers: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 4,
-  },
-  activityIndicator: {
-    width: 15,
-    height: 15,
-    borderRadius: 7.5,
-    marginLeft: 10,
-  },
-  emptyText: {
-    textAlign: 'center',
-    marginTop: 20,
+  inviteButtonText: {
+    color: 'white',
     fontSize: 16,
-    color: '#777',
-  }
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+
+  inviteContainer: {
+    backgroundColor: 'white',
+    padding: 15,
+    borderRadius: 15,
+    width: '100%',
+    marginBottom: 15,
+    elevation: 2,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 10,
+  },
+  searchButton: {
+    backgroundColor: 'tomato',
+    borderRadius: 8,
+    padding: 10,
+    alignItems: 'center',
+  },
+  searchButtonText: { color: 'white', fontWeight: '600' },
+  foundUserBox: { marginTop: 10, alignItems: 'center' },
+  sendButton: {
+    backgroundColor: 'green',
+    padding: 8,
+    borderRadius: 8,
+    marginTop: 10,
+  },
+  sendButtonText: { color: 'white', fontWeight: '600' },
+  cancelInviteButton: { marginTop: 15, alignItems: 'center' },
+  cancelInviteText: { color: 'red', fontWeight: 'bold' },
+
+  bottomActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    width: '100%',
+    marginBottom: 30,
+  },
+  actionButton: {
+    backgroundColor: 'white',
+    paddingVertical: 12,
+    paddingHorizontal: 25,
+    borderRadius: 25,
+    elevation: 2,
+  },
+  actionButtonText: { fontSize: 16, fontWeight: 'bold', color: '#555' },
+  chatButton: {
+    backgroundColor: 'white',
+    paddingVertical: 15,
+    paddingHorizontal: 30,
+    borderRadius: 30,
+    elevation: 4,
+  },
+  chatButtonText: { fontSize: 18, fontWeight: 'bold', color: 'tomato' },
 });
 
-export default GroupsListScreen;
+export default GroupDetailScreen;
