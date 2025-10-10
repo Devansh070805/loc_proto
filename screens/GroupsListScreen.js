@@ -1,56 +1,51 @@
 // screens/GroupsListScreen.js
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Button } from 'react-native';
-// You might use Firebase for fetching actual group data later
-// import { db, auth } from '../firebaseConfig';
-// import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Button, Alert } from 'react-native';
+// NEW: Import Firestore functions
+import { db, auth } from '../firebaseConfig';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
 
-// Placeholder GroupCard component for now
 const GroupCard = ({ group, onPress }) => (
   <TouchableOpacity style={styles.groupCard} onPress={() => onPress(group)}>
     <View style={styles.groupInfo}>
       <Text style={styles.groupName}>{group.name}</Text>
       <Text style={styles.groupMembers}>{group.members.length} Members</Text>
     </View>
-    {/* Placeholder for activity indicator - green for active, red for inactive */}
-    <View style={[styles.activityIndicator, { backgroundColor: group.isActive ? 'green' : 'red' }]} />
+    {/* You can develop your own logic for what makes a group 'active' */}
+    <View style={[styles.activityIndicator, { backgroundColor: 'green' }]} />
   </TouchableOpacity>
 );
 
 const GroupsListScreen = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
-  const [groups, setGroups] = useState([]); // Replace with actual fetched groups
+  const [groups, setGroups] = useState([]);
 
+  // MODIFIED: Fetch groups from Firestore
   useEffect(() => {
-    // Simulate fetching data
-    setTimeout(() => {
-      setGroups([
-        { id: '1', name: 'Home Circle', members: [{id: 'm1', name: 'User 1'}, {id: 'm2', name: 'User 2'}], isActive: true },
-        { id: '2', name: 'College Circle', members: [{id: 'm3', name: 'User 3'}], isActive: false },
-        { id: '3', name: 'Gaming Squad', members: [{id: 'm4', name: 'User 4'}, {id: 'm5', name: 'User 5'}, {id: 'm6', name: 'User 6'}], isActive: true },
-      ]);
-      setLoading(false);
-    }, 1500);
+    if (!auth.currentUser) {
+        // Handle case where user is not logged in, maybe navigate to login screen
+        setLoading(false);
+        return;
+    }
 
-    // Later: Add Firebase logic here
-    // if (!auth.currentUser) return;
-    // const q = query(collection(db, 'groups'), where('members', 'array-contains', auth.currentUser.uid));
-    // const unsubscribe = onSnapshot(q, (snapshot) => {
-    //   const fetchedGroups = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    //   setGroups(fetchedGroups);
-    //   setLoading(false);
-    // });
-    // return () => unsubscribe();
+    const q = query(collection(db, 'groups'), where('members', 'array-contains', auth.currentUser.uid));
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const fetchedGroups = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setGroups(fetchedGroups);
+      setLoading(false);
+    }, (error) => {
+        console.error("Error fetching groups: ", error);
+        Alert.alert("Error", "Could not fetch your groups.");
+        setLoading(false);
+    });
+
+    return () => unsubscribe(); // Cleanup listener on unmount
   }, []);
 
   const handleGroupPress = (group) => {
-    navigation.navigate('GroupDetail', { groupId: group.id, groupName: group.name, members: group.members });
-  };
-
-  const handleJoinNewGroup = () => {
-    // Navigate to a dedicated JoinGroupScreen or open a modal
-    Alert.alert("Join Group", "Logic to join a new group will go here.");
-    // navigation.navigate('JoinGroup'); // If you add a JoinGroupScreen to GroupsStack
+    // Pass the list of member UIDs to the detail screen
+    navigation.navigate('GroupDetail', { groupId: group.id, groupName: group.name, memberIds: group.members });
   };
 
   if (loading) {
@@ -64,12 +59,16 @@ const GroupsListScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <Button title="Join New Group" onPress={handleJoinNewGroup} />
+        {/* NEW: Button to create a new group */}
+        <View style={styles.headerButtons}>
+            <Button title="Create New Group" onPress={() => navigation.navigate('CreateGroup')} />
+            <Button title="Join Group" onPress={() => Alert.alert("Join Group", "Feature coming soon!")} />
+        </View>
       <FlatList
         data={groups}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <GroupCard group={item} onPress={handleGroupPress} />}
-        ListEmptyComponent={<Text style={styles.emptyText}>No groups found. Join one!</Text>}
+        ListEmptyComponent={<Text style={styles.emptyText}>No groups found. Create or join one!</Text>}
       />
     </View>
   );
@@ -80,6 +79,11 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 10,
     backgroundColor: '#f0f2f5',
+  },
+  headerButtons: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginBottom: 10,
   },
   loadingContainer: {
     flex: 1,
