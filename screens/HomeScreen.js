@@ -9,11 +9,13 @@ import { MaterialIcons } from '@expo/vector-icons';
 const HomeScreen = ({ navigation }) => {
   const [myLocation, setMyLocation] = useState(null);
   const [friends, setFriends] = useState([]);
-  const [isMapReady, setIsMapReady] = useState(false); // New state to track if map is loaded
+  const [isMapReady, setIsMapReady] = useState(false);
+  // --- ADDED: State to hold the current map region for zooming ---
+  const [currentRegion, setCurrentRegion] = useState(null);
   const currentUser = auth.currentUser;
   const mapRef = useRef(null);
 
-  // --- All existing useEffect hooks remain the same ---
+  // --- Existing useEffect hooks remain the same ---
   useEffect(() => {
     if (!currentUser) return;
     (async () => {
@@ -71,30 +73,43 @@ const HomeScreen = ({ navigation }) => {
     return () => unsubscribeUserDoc();
   }, [currentUser]);
 
-  // --- NEW useEffect to handle initial map animation ---
   useEffect(() => {
-    // Check if the map is ready and we have the user's location
     if (isMapReady && myLocation && mapRef.current) {
-      // Animate to the user's location once, when the component loads
-      mapRef.current.animateToRegion({
+      const initialRegion = {
         latitude: myLocation.latitude,
         longitude: myLocation.longitude,
         latitudeDelta: 0.0922,
         longitudeDelta: 0.0421,
-      }, 1000);
+      };
+      mapRef.current.animateToRegion(initialRegion, 1000);
+      // --- MODIFIED: Set the initial region for zooming ---
+      setCurrentRegion(initialRegion);
     }
-  }, [isMapReady, myLocation]); // This effect runs when the map becomes ready OR when the location is found
+  }, [isMapReady, myLocation]);
 
   const goToMyLocation = async () => {
     const location = await Location.getCurrentPositionAsync({});
     setMyLocation(location.coords);
-    if (mapRef.current) { // Add a check to ensure mapRef is available
+    if (mapRef.current) {
         mapRef.current.animateToRegion({
         latitude: location.coords.latitude,
         longitude: location.coords.longitude,
         latitudeDelta: 0.0922,
         longitudeDelta: 0.0421,
         }, 1000);
+    }
+  };
+
+  // --- ADDED: Generic function to handle zooming in and out ---
+  const handleZoom = (factor) => {
+    if (mapRef.current && currentRegion) {
+      const newRegion = {
+        ...currentRegion,
+        latitudeDelta: currentRegion.latitudeDelta * factor,
+        longitudeDelta: currentRegion.longitudeDelta * factor,
+      };
+      mapRef.current.animateToRegion(newRegion, 300);
+      setCurrentRegion(newRegion); // Update state after animation
     }
   };
 
@@ -109,8 +124,9 @@ const HomeScreen = ({ navigation }) => {
         style={styles.map}
         provider={PROVIDER_DEFAULT}
         mapType="none"
-        // We remove initialRegion and use onMapReady instead
         onMapReady={() => setIsMapReady(true)}
+        // --- ADDED: Update region state when user interacts with map ---
+        onRegionChangeComplete={(region) => setCurrentRegion(region)}
       >
         <UrlTile
           urlTemplate="https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=Lf78y5YaWs89L4kzlkLd"
@@ -131,6 +147,17 @@ const HomeScreen = ({ navigation }) => {
           ) : null
         )}
       </MapView>
+
+      {/* --- ADDED: Zoom control buttons --- */}
+      <View style={styles.zoomControls}>
+        <TouchableOpacity style={styles.zoomButton} onPress={() => handleZoom(0.5)}>
+          <MaterialIcons name="add" size={28} color="black" />
+        </TouchableOpacity>
+        <View style={styles.zoomSeparator} />
+        <TouchableOpacity style={styles.zoomButton} onPress={() => handleZoom(2)}>
+          <MaterialIcons name="remove" size={28} color="black" />
+        </TouchableOpacity>
+      </View>
 
       <TouchableOpacity style={styles.recenterButton} onPress={goToMyLocation}>
         <MaterialIcons name="my-location" size={24} color="black" />
@@ -161,6 +188,27 @@ const styles = StyleSheet.create({
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.25,
       shadowRadius: 3.84,
+    },
+    // --- ADDED: Styles for zoom buttons ---
+    zoomControls: {
+      position: 'absolute',
+      bottom: 110, // Position above the recenter button
+      right: 20,
+      backgroundColor: 'white',
+      borderRadius: 30,
+      elevation: 5,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.25,
+      shadowRadius: 3.84,
+    },
+    zoomButton: {
+      padding: 10,
+    },
+    zoomSeparator: {
+      height: 1,
+      backgroundColor: '#e0e0e0',
+      marginHorizontal: 5,
     },
 });
 
