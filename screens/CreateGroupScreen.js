@@ -1,89 +1,136 @@
 // screens/CreateGroupScreen.js
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, StyleSheet, Button, FlatList, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  Button,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
 import { db, auth } from '../firebaseConfig';
-import { doc, getDoc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
-
-// A simple component to render a selectable friend item
-const FriendSelectItem = ({ friend, isSelected, onSelect }) => (
-  <TouchableOpacity style={styles.friendItem} onPress={() => onSelect(friend.id)}>
-    <Text style={styles.friendName}>{friend.name || 'Unknown User'}</Text>
-    <View style={[styles.checkbox, isSelected && styles.checkboxSelected]} />
-  </TouchableOpacity>
-);
+import {
+  doc,
+  getDoc,
+  collection,
+  addDoc,
+  updateDoc,
+  arrayUnion,
+  serverTimestamp,
+} from 'firebase/firestore';
+import { Ionicons } from '@expo/vector-icons';
 
 const CreateGroupScreen = ({ navigation }) => {
-  const [groupName, setGroupName] = useState('');
   const [friends, setFriends] = useState([]);
-  const [selectedFriends, setSelectedFriends] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [groupName, setGroupName] = useState('');
+  const [selectedFriends, setSelectedFriends] = useState([]);
   const [isCreating, setIsCreating] = useState(false);
 
-  // Fetch the current user's friends to invite them
+  const currentUser = auth.currentUser;
+
+  // 1. Fetch the user's friends to display in the list
   useEffect(() => {
     const fetchFriends = async () => {
-      if (!auth.currentUser) return;
-      const userDocRef = doc(db, 'users', auth.currentUser.uid);
-      const userDocSnap = await getDoc(userDocRef);
+      if (!currentUser) return;
+      const userDoc = await getDoc(doc(db, 'users', currentUser.uid));
+      const userData = userDoc.data();
+      const friendUIDs = userData.friends || [];
 
-      if (userDocSnap.exists()) {
-        const friendIds = userDocSnap.data().friends || [];
-        if (friendIds.length > 0) {
-          const friendPromises = friendIds.map(id => getDoc(doc(db, 'users', id)));
-          const friendDocs = await Promise.all(friendPromises);
-          const friendsData = friendDocs.map(doc => ({ id: doc.id, ...doc.data() }));
-          setFriends(friendsData);
+      if (friendUIDs.length > 0) {
+        const friendsData = [];
+        for (const uid of friendUIDs) {
+          const friendDoc = await getDoc(doc(db, 'users', uid));
+          if (friendDoc.exists()) {
+            friendsData.push({ id: friendDoc.id, ...friendDoc.data() });
+          }
         }
+        setFriends(friendsData);
       }
       setLoading(false);
     };
 
     fetchFriends();
-  }, []);
+  }, [currentUser]);
 
+  // 2. Toggle friend selection
   const handleSelectFriend = (friendId) => {
-    setSelectedFriends(prev =>
-      prev.includes(friendId)
-        ? prev.filter(id => id !== friendId)
-        : [...prev, friendId]
+    if (selectedFriends.includes(friendId)) {
+      setSelectedFriends(selectedFriends.filter((id) => id !== friendId));
+    } else {
+      setSelectedFriends([...selectedFriends, friendId]);
+    }
+  };
+
+  // 3. Handle the final group creation
+  const handleCreateGroup = async () => {
+    if (!groupName.trim()) {
+      Alert.alert('Missing Name', 'Please give your group a name.');
+      return;
+    }
+    if (selectedFriends.length === 0) {
+      Alert.alert('No Members', 'Please select at least one friend to invite.');
+      return;
+    }
+
+    setIsCreating(true);
+    try {
+      // Create the group document in the 'groups' collection
+      const newGroupRef = await addDoc(collection(db, 'groups'), {
+        name: groupName,
+        admin: currentUser.uid,
+        createdAt: serverTimestamp(),
+        members: [currentUser.uid], // Creator is the first member
+        pendingRequests: selectedFriends, // Selected friends are invited
+      });
+      const newGroupId = newGroupRef.id;
+
+      // Send invites by updating each selected friend's user document
+      for (const friendId of selectedFriends) {
+        const friendRef = doc(db, 'users', friendId);
+        await updateDoc(friendRef, {
+          groupInvites: arrayUnion(newGroupId),
+        });
+      }
+      
+      // Add the new group to the creator's own 'groups' array
+      const creatorRef = doc(db, 'users', currentUser.uid);
+      await updateDoc(creatorRef, {
+          groups: arrayUnion(newGroupId),
+      });
+
+
+      Alert.alert('Success!', 'Group created and invites have been sent.');
+      navigation.goBack();
+    } catch (error) {
+      console.error('Error creating group:', error);
+      Alert.alert('Error', 'Could not create the group. Please try again.');
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const renderFriendItem = ({ item }) => {
+    const isSelected = selectedFriends.includes(item.id);
+    return (
+      <TouchableOpacity
+        style={[styles.friendItem, isSelected && styles.friendItemSelected]}
+        onPress={() => handleSelectFriend(item.id)}>
+        <Text style={styles.friendName}>{item.name || item.email}</Text>
+        <Ionicons
+          name={isSelected ? 'checkbox' : 'square-outline'}
+          size={24}
+          color={isSelected ? '#fff' : '#ccc'}
+        />
+      </TouchableOpacity>
     );
   };
 
-  const handleCreateGroup = async () => {
-    if (!groupName.trim()) {
-      Alert.alert('Invalid Name', 'Please enter a name for your group.');
-      return;
-    }
-    if (isCreating) return;
-    setIsCreating(true);
-
-    const currentUser = auth.currentUser;
-    if (!currentUser) {
-        Alert.alert('Error', 'You must be logged in to create a group.');
-        setIsCreating(false);
-        return;
-    }
-
-    try {
-      await addDoc(collection(db, 'groups'), {
-        name: groupName,
-        admin: currentUser.uid,
-        members: [currentUser.uid, ...selectedFriends], // Creator is automatically a member
-        pendingRequests: [],
-        createdAt: serverTimestamp(),
-      });
-      Alert.alert('Success', `Group "${groupName}" created!`);
-      navigation.goBack();
-    } catch (error) {
-      console.error("Error creating group: ", error);
-      Alert.alert('Error', 'Could not create the group. Please try again.');
-    } finally {
-        setIsCreating(false);
-    }
-  };
-  
   if (loading) {
-    return <ActivityIndicator style={{flex: 1}} size="large" />;
+    return <ActivityIndicator style={{ flex: 1 }} size="large" />;
   }
 
   return (
@@ -91,39 +138,52 @@ const CreateGroupScreen = ({ navigation }) => {
       <Text style={styles.title}>Create a New Group</Text>
       <TextInput
         style={styles.input}
-        placeholder="Group Name"
+        placeholder="Group Name (e.g., Peri-Peri Fries)"
         value={groupName}
         onChangeText={setGroupName}
       />
-      <Text style={styles.subtitle}>Invite Friends</Text>
+      <Text style={styles.subtitle}>Select Friends to Invite</Text>
       <FlatList
         data={friends}
+        renderItem={renderFriendItem}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <FriendSelectItem
-            friend={item}
-            isSelected={selectedFriends.includes(item.id)}
-            onSelect={handleSelectFriend}
-          />
-        )}
-        ListEmptyComponent={<Text style={styles.emptyText}>You have no friends to invite.</Text>}
+        ListEmptyComponent={<Text style={styles.emptyText}>You have no friends to invite. Add some first!</Text>}
       />
-      <Button title={isCreating ? "Creating..." : "Create Group"} onPress={handleCreateGroup} disabled={isCreating} />
+      <Button
+        title={isCreating ? 'Creating...' : 'Create Group & Send Invites'}
+        onPress={handleCreateGroup}
+        disabled={isCreating}
+      />
     </View>
   );
 };
 
-// Add styles (can be customized)
 const styles = StyleSheet.create({
-    container: { flex: 1, padding: 20, backgroundColor: '#fff' },
-    title: { fontSize: 22, fontWeight: 'bold', marginBottom: 20, textAlign: 'center' },
-    subtitle: { fontSize: 18, fontWeight: '600', marginTop: 20, marginBottom: 10 },
-    input: { borderWidth: 1, borderColor: '#ccc', padding: 10, borderRadius: 8, fontSize: 16, marginBottom: 20 },
-    friendItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: '#eee' },
-    friendName: { fontSize: 16 },
-    checkbox: { width: 24, height: 24, borderWidth: 2, borderColor: '#ccc', borderRadius: 4 },
-    checkboxSelected: { backgroundColor: 'tomato', borderColor: 'tomato' },
-    emptyText: { textAlign: 'center', color: '#888', marginTop: 20 }
+  container: { flex: 1, padding: 20 },
+  title: { fontSize: 24, fontWeight: 'bold', marginBottom: 20, textAlign: 'center' },
+  subtitle: { fontSize: 18, fontWeight: '600', marginVertical: 15 },
+  input: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    marginBottom: 20,
+  },
+  friendItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+  },
+  friendItemSelected: {
+    backgroundColor: 'tomato',
+    borderRadius: 8,
+  },
+  friendName: { fontSize: 16 },
+  emptyText: { textAlign: 'center', color: '#888', marginTop: 20 },
 });
 
 export default CreateGroupScreen;

@@ -29,7 +29,7 @@ const FriendsStack = () => (
 // --- NEW: Stack for the Groups Tab ---
 const GroupsStack = () => (
   <Stack.Navigator>
-    <Stack.Screen name="GroupsList" component={GroupsListScreen} options={{ title: 'My Groups' }} />
+   <Stack.Screen name="GroupsList" component={GroupsListScreen} options={{ title: 'Your Groups' }} />
     <Stack.Screen name="CreateGroup" component={CreateGroupScreen} options={{ title: 'Create New Group' }} />
     <Stack.Screen name="GroupDetail" component={GroupDetailScreen} options={({ route }) => ({ title: route.params?.groupName || 'Group Details' })} />
     <Stack.Screen name="GroupChat" component={GroupChatScreen} options={({ route }) => ({ title: route.params?.groupName || 'Group Chat' })} />
