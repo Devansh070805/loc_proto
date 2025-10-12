@@ -1,0 +1,16 @@
+# .easignore
+
+# Ignore system folders
+.Trash
+
+# Ignore node_modules, as EAS installs them for you
+node_modules/
+
+# Ignore git files
+.git/
+
+# Ignore local environment variables
+.env
+.vscode/
+.idea/
+*.DS_Store
