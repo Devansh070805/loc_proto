@@ -1,82 +1,58 @@
-// screens/ProfileScreen.js
+import React from 'react';
+import { View, Text, StyleSheet, Button, Alert } from 'react-native';
+import { auth } from '../firebaseConfig'; // <-- Add this import
+import { signOut } from 'firebase/auth'; // <-- Add this import
 
-import { MaterialIcons } from '@expo/vector-icons';
-import { signOut } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
-import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { auth, db } from '../firebaseConfig';
-
-const ProfileScreen = () => {
-  const [userData, setUserData] = useState(null);
-  const currentUser = auth.currentUser;
-
-  useEffect(() => {
-    if (!currentUser) return;
-    const userDocRef = doc(db, 'users', currentUser.uid);
-    const unsub = onSnapshot(userDocRef, (doc) => {
-      if (doc.exists()) {
-        setUserData(doc.data());
-      }
-    });
-    return () => unsub();
-  }, [currentUser]);
+const ProfileScreen = ({ navigation }) => {
 
   const handleLogout = () => {
     signOut(auth).catch(error => Alert.alert("Logout Error", error.message));
   };
 
-  return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.container}>
-        <Text style={styles.headerTitle}>Profile</Text>
-        
-        <View style={styles.card}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {(userData?.name || currentUser?.email || 'U')[0].toUpperCase()}
-            </Text>
-          </View>
-          <Text style={styles.nameText}>{userData?.name || 'User'}</Text>
-          <Text style={styles.emailText}>{currentUser?.email}</Text>
-        </View>
+  const handleViewTimetable = () => {
+    navigation.navigate('Timetable');
+  };
 
-        <Pressable
-          onPress={handleLogout}
-          style={({ pressed }) => [styles.btn, styles.btnDestructive, pressed && styles.btnPressed]}
-        >
-          <MaterialIcons name="logout" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
-          <Text style={styles.btnText}>Logout</Text>
-        </Pressable>
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>My Profile</Text>
+      {/* Display the current user's email */}
+      <Text style={styles.emailText}>{auth.currentUser?.email}</Text>
+      
+      {/* Add timetable button */}
+      <View style={styles.buttonContainer}>
+        <Button title="View Timetable" onPress={handleViewTimetable} />
       </View>
-    </SafeAreaView>
+      
+      {/* Add logout button */}
+      <View style={styles.buttonContainer}>
+        <Button title="Logout" color="red" onPress={handleLogout} />
+      </View>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F7F7FB' },
-  container: { flex: 1, padding: 16, gap: 16 },
-  headerTitle: { fontSize: 22, fontWeight: '700', color: '#111827' },
-  card: {
-    backgroundColor: '#FFFFFF', borderRadius: 16, padding: 20, alignItems: 'center',
-    borderWidth: 1, borderColor: '#E5E7EB', shadowColor: '#000', shadowOpacity: 0.06,
-    shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2,
+  container: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f5f5f5',
   },
-  avatar: {
-    width: 80, height: 80, borderRadius: 40, backgroundColor: '#BFDBFE',
-    alignItems: 'center', justifyContent: 'center', marginBottom: 12,
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginBottom: 8,
   },
-  avatarText: { fontSize: 32, fontWeight: '700', color: '#111827' },
-  nameText: { fontSize: 20, fontWeight: 'bold', color: '#111827' },
-  emailText: { fontSize: 14, color: '#6B7280', marginTop: 4 },
-  btn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 12,
-    paddingVertical: 12, minHeight: 48, marginTop: 'auto', // Pushes to bottom
+  emailText: {
+    fontSize: 16,
+    color: '#666',
+    marginBottom: 40,
   },
-  btnDestructive: { backgroundColor: '#3B82F6' },
-  btnPressed: { transform: [{ scale: 0.98 }] },
-  btnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 16 },
+  buttonContainer: {
+    width: '60%',
+    marginBottom: 15,
+  }
 });
 
 export default ProfileScreen;

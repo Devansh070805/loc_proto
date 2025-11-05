@@ -52,6 +52,7 @@ const GroupsListScreen = ({ navigation }) => {
     navigation.navigate('GroupDetail', {
       groupId: group.id,
       groupName: group.name,
+      members: group.members || [], // Pass the members array
     });
   };
 

@@ -16,6 +16,8 @@ import GroupInvitesScreen from '../screens/GroupInvitesScreen';
 import GroupsListScreen from '../screens/GroupsListScreen';
 import HomeScreen from '../screens/HomeScreen';
 import ProfileScreen from '../screens/ProfileScreen';
+import TimetableScreen from '../screens/TimetableScreen'; // <-- Added import
+import TimetableSyncScreen from '../screens/TimetableSyncScreen'; // <-- Added import
 
 
 const Tab = createBottomTabNavigator();
@@ -27,10 +29,11 @@ const HomeStack = () => (
   </Stack.Navigator>
 );
 
-// Create a simple stack for the Profile screen
+// Create a stack for the Profile screen with Timetable navigation
 const ProfileStack = () => (
   <Stack.Navigator screenOptions={{ headerShown: false }}>
     <Stack.Screen name="ProfileMain" component={ProfileScreen} />
+    <Stack.Screen name="Timetable" component={TimetableScreen} options={{ title: 'My Timetable', headerShown: true }} />
   </Stack.Navigator>
 );
 
@@ -52,6 +55,7 @@ const GroupsStack = () => (
     <Stack.Screen name="GroupDetail" component={GroupDetailScreen} options={({ route }) => ({ title: route.params?.groupName || 'Group Details' })} />
     <Stack.Screen name="GroupChat" component={GroupChatScreen} options={({ route }) => ({ title: route.params?.groupName || 'Group Chat' })} />
       <Stack.Screen name="GroupInvites" component={GroupInvitesScreen} options={{ title: 'Group Invites' }}/>
+    <Stack.Screen name="TimetableSync" component={TimetableSyncScreen} options={{ title: 'Group Timetable Sync', headerShown: true }} />
   </Stack.Navigator>
 );
 
