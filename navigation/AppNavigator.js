@@ -1,3 +1,4 @@
+import React from 'react';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
@@ -5,16 +6,17 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import DrawerMenuButton from '../src/components/DrawerMenuButton';
 
 // Import existing screens
-import AddFriendScreen from '../screens/AddFriendScreen';
-import FriendsScreen from '../screens/FriendsScreen';
 import HomeScreen from '../screens/HomeScreen';
 import ProfileScreen from '../screens/ProfileScreen';
+import FriendsScreen from '../screens/FriendsScreen';
+import AddFriendScreen from '../screens/AddFriendScreen';
+import TimetableScreen from '../screens/TimetableScreen';
 
 // NEW: Import the group screens
-import CreateGroupScreen from '../screens/CreateGroupScreen';
-import GroupChatScreen from '../screens/GroupChatScreen';
-import GroupDetailScreen from '../screens/GroupDetailScreen';
 import GroupsListScreen from '../screens/GroupsListScreen';
+import CreateGroupScreen from '../screens/CreateGroupScreen';
+import GroupDetailScreen from '../screens/GroupDetailScreen';
+import GroupChatScreen from '../screens/GroupChatScreen';
 
 
 const Drawer = createDrawerNavigator();
@@ -69,6 +71,25 @@ const GroupsStack = ({ navigation }) => (
     </Stack.Navigator>
 );
 
+// NEW: Stack navigator for Profile-related screens
+const ProfileStack = ({ navigation }) => (
+    <Stack.Navigator>
+        <Stack.Screen
+            name="ProfileMain"
+            component={ProfileScreen}
+            options={{
+                title: 'My Profile',
+                headerLeft: () => <DrawerMenuButton navigation={navigation} />,
+            }}
+        />
+        <Stack.Screen
+            name="Timetable"
+            component={TimetableScreen}
+            options={{ title: 'My Timetable' }}
+        />
+    </Stack.Navigator>
+);
+
 
 // MODIFIED: Main navigator with the new GroupsStack
 const AppNavigator = () => {
@@ -102,8 +123,12 @@ const AppNavigator = () => {
         }}
       />
       <Drawer.Screen
-        name="Profile"
-        component={ProfileScreen}
+        name="ProfileStack"
+        component={ProfileStack}
+        options={{
+            headerShown: false, // Important: This shows the stack's header instead
+            title: 'Profile' // This is the text that will appear in the drawer menu
+        }}
       />
     </Drawer.Navigator>
   );

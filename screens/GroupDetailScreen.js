@@ -1,190 +1,189 @@
-// screens/GroupDetailScreen.js
-
-import { MaterialIcons } from '@expo/vector-icons';
-import { doc, getDoc } from 'firebase/firestore';
-import React, { useEffect, useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
   View,
+  Text,
+  StyleSheet,
+  FlatList,
+  Alert,
+  ActivityIndicator,
+  TextInput,
+  TouchableOpacity,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { db } from '../firebaseConfig';
+import { Ionicons } from '@expo/vector-icons';
+import { auth, db } from '../firebaseConfig'; // Make sure db is imported
+import { doc, getDoc } from 'firebase/firestore'; // Import getDoc
 
-// --- Reusable UI Components (defined outside) ---
-const PrimaryButton = ({ title, onPress, icon, style, disabled }) => (
-    <Pressable
-      onPress={onPress} disabled={disabled}
-      style={({ pressed }) => [styles.btn, styles.btnPrimary, disabled && styles.btnDisabled, pressed && styles.btnPressed, style]}
-    >
-      {disabled ? <ActivityIndicator color={COLORS.primaryText} /> :
-        <>
-          {icon && <MaterialIcons name={icon} size={20} color="#FFFFFF" style={{ marginRight: 8 }} />}
-          <Text style={styles.btnTextPrimary}>{title}</Text>
-        </>
-      }
-    </Pressable>
+const MemberStatusIndicator = ({ member }) => (
+  <View style={styles.memberStatusCard}>
+    {/* Now we can display the member's actual name */}
+    <Text style={styles.memberName}>{member.name || member.email}</Text>
+    <View
+      style={[
+        styles.statusIndicator,
+        { backgroundColor: 'green' }, // Status logic can be added later
+      ]}
+    />
+    <Text style={styles.statusText}>Available</Text>
+  </View>
 );
-
-const OutlineButton = ({ title, onPress, icon, style }) => (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.btn, styles.btnOutline, pressed && styles.btnPressed, style]}
-    >
-        {icon && <MaterialIcons name={icon} size={20} color={COLORS.text} style={{ marginRight: 8 }} />}
-        <Text style={styles.btnTextOutline}>{title}</Text>
-    </Pressable>
-);
-
-const IconButton = ({ onPress, icon, style }) => (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.iconBtn, pressed && styles.btnPressed, style]}>
-      <MaterialIcons name={icon} size={24} color={COLORS.text} />
-    </Pressable>
-);
-
-const Card = ({ children, style }) => <View style={[styles.card, style]}>{children}</View>;
 
 const GroupDetailScreen = ({ route, navigation }) => {
-  const { groupId, groupName } = route.params;
+  const { groupId, groupName, members: memberIds } = route.params; // Renamed to memberIds for clarity
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const currentUser = auth.currentUser;
 
-  // Logic remains the same
+  // --- MODIFIED: Fetch full member details from the IDs ---
   useEffect(() => {
-    const fetchGroupAndMemberDetails = async () => {
+    const fetchMemberDetails = async () => {
       setLoading(true);
-      try {
-        const groupDocRef = doc(db, 'groups', groupId);
-        const groupDocSnap = await getDoc(groupDocRef);
-        if (!groupDocSnap.exists()) {
-          Alert.alert("Error", "Group not found.");
-          navigation.goBack();
-          return;
-        }
-        const memberIds = groupDocSnap.data()?.members || [];
-        const memberDetails = await Promise.all(
-          memberIds.map(async (uid) => {
+      const memberDetails = [];
+      
+      if (memberIds && Array.isArray(memberIds)) {
+        for (const uid of memberIds) {
+          try {
             const userDocRef = doc(db, 'users', uid);
             const userDocSnap = await getDoc(userDocRef);
-            return userDocSnap.exists() ? { id: userDocSnap.id, ...userDocSnap.data() } : null;
-          })
-        );
-        setMembers(memberDetails.filter(Boolean));
-      } catch (error) {
-        console.error("Error fetching group details: ", error);
-        Alert.alert("Error", "Could not load group details.");
-      } finally {
-        setLoading(false);
+            if (userDocSnap.exists()) {
+              const userData = userDocSnap.data();
+              memberDetails.push({ id: userDocSnap.id, ...userData });
+            }
+          } catch (error) {
+            console.error('Error fetching member:', uid, error);
+          }
+        }
       }
+      
+      setMembers(memberDetails);
+      setLoading(false);
     };
-    fetchGroupAndMemberDetails();
-  }, [groupId]);
 
-  const handleFindSpots = () => Alert.alert('Find Spots', 'This feature is coming soon!');
-  const handleSeeTimetable = () => Alert.alert('See Timetable', 'This feature is coming soon!');
-  const handleInvite = () => Alert.alert('Invite Member', 'This feature is coming soon!');
-  const handleGroupChat = () => navigation.navigate('GroupChat', { groupId, groupName });
+    if (memberIds && memberIds.length > 0) {
+      fetchMemberDetails();
+    } else {
+      setLoading(false);
+    }
+  }, [memberIds]);
 
-  const renderMemberItem = ({ item }) => (
-    <View style={styles.card}>
-      <View style={styles.itemLeft}>
-        <View style={[styles.avatar, styles.avatarBlue]}>
-          <Text style={styles.avatarText}>{(item.name || 'U')[0].toUpperCase()}</Text>
-        </View>
-        <Text style={styles.itemTitle}>{item.name || item.email}</Text>
-      </View>
-      <View style={styles.statusContainer}>
-        <View style={styles.statusIndicator} />
-        <Text style={styles.itemSub}>Available</Text>
-      </View>
-    </View>
-  );
+  // Placeholder functions, can be implemented later
+  const handleFindSpots = () => Alert.alert('Find Spots', 'Coming soon!');
+  const handleSeeTimetable = () => {
+    navigation.navigate('TimetableSync', {
+      groupId,
+      groupName,
+      members: memberIds
+    });
+  };
+  const handleGroupChat = () => Alert.alert('Group Chat', 'Coming soon!');
+  const handleInvite = () => Alert.alert('Invite Member', 'Coming soon!');
 
   if (loading) {
-    return <View style={styles.loadingContainer}><ActivityIndicator size="large" color={COLORS.primary} /></View>;
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#0000ff" />
+      </View>
+    );
   }
 
   return (
-    // 2. Wrap everything in SafeAreaView
-    <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <View style={styles.container}>
-          <View style={styles.headerRow}>
-            <IconButton icon="arrow-back" onPress={() => navigation.goBack()} />
-            <Text style={styles.headerTitle} numberOfLines={1}>{groupName}</Text>
-            <IconButton icon="person-add" onPress={handleInvite} />
-          </View>
-          
-          <Text style={styles.subtitle}>Members ({members.length})</Text>
-          <FlatList
-            data={members}
-            keyExtractor={(item) => item.id}
-            renderItem={renderMemberItem}
-            ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-            ListEmptyComponent={<Text style={styles.emptyText}>No members in this group.</Text>}
-          />
-          
-          <View style={styles.actionsContainer}>
-              <OutlineButton title="Find Spots" onPress={handleFindSpots} icon="location-on" style={{flex: 1}}/>
-              <OutlineButton title="See Timetable" onPress={handleSeeTimetable} icon="event" style={{flex: 1}}/>
-          </View>
-          
-          <PrimaryButton title="Open Group Chat" onPress={handleGroupChat} icon="chat" />
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <View style={styles.container}>
+      <Text style={styles.title}>{groupName}</Text>
+      <TouchableOpacity style={styles.inviteButton} onPress={handleInvite}>
+        <Ionicons name="person-add-outline" size={22} color="white" />
+        <Text style={styles.inviteButtonText}>Invite Member</Text>
+      </TouchableOpacity>
+      
+      {/* This FlatList will now work correctly */}
+      <View style={styles.membersCard}>
+        <FlatList
+          data={members}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => <MemberStatusIndicator member={item} />}
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>No members in this group.</Text>
+          }
+        />
+      </View>
+
+      <View style={styles.bottomActions}>
+        <TouchableOpacity style={styles.actionButton} onPress={handleFindSpots}>
+          <Text style={styles.actionButtonText}>Find Spots</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.actionButton}
+          onPress={handleSeeTimetable}>
+          <Text style={styles.actionButtonText}>See Timetable</Text>
+        </TouchableOpacity>
+      </View>
+      <TouchableOpacity style={styles.chatButton} onPress={handleGroupChat}>
+        <Text style={styles.chatButtonText}>Open Group Chat</Text>
+      </TouchableOpacity>
+    </View>
   );
 };
 
-// --- Styles ---
-const COLORS = {
-  bg: '#F7F7FB', card: '#FFFFFF', text: '#111827', subtext: '#6B7280', border: '#E5E7EB',
-  primary: '#3B82F6', primaryText: '#FFFFFF', avatarBlue: '#BFDBFE', success: '#10B981',
-};
-const RADIUS = 16;
+// Styles (minor adjustments for clarity)
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.bg }, // 3. Ensure this style is here
-  container: { flex: 1, padding: 16, gap: 16 },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.bg },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  headerTitle: { flex: 1, fontSize: 22, fontWeight: '700', color: COLORS.text, textAlign: 'center' },
-  subtitle: { fontSize: 16, fontWeight: '600', color: COLORS.text, marginTop: 8 },
-  card: {
-    backgroundColor: COLORS.card, borderRadius: RADIUS, paddingHorizontal: 14, paddingVertical: 10, borderWidth: StyleSheet.hairlineWidth,
-    borderColor: COLORS.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'
-  },
-  itemLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  itemTitle: { fontSize: 15, fontWeight: '600', color: COLORS.text },
-  itemSub: { fontSize: 12, color: COLORS.subtext },
-  avatar: {
-    width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.avatarBlue, alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { fontSize: 14, fontWeight: '700', color: COLORS.text },
-  statusContainer: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  statusIndicator: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.success },
-  emptyText: { textAlign: 'center', color: COLORS.subtext, marginTop: 20 },
-  actionsContainer: { flexDirection: 'row', gap: 12, marginTop: 'auto' },
-  btn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 12,
-    paddingHorizontal: 14, paddingVertical: 12, minHeight: 48,
-  },
-  btnPrimary: { backgroundColor: COLORS.primary },
-  btnOutline: { backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
-  btnDisabled: { opacity: 0.6 },
-  btnPressed: { transform: [{ scale: 0.98 }] },
-  btnTextPrimary: { color: COLORS.primaryText, fontWeight: '700', fontSize: 16 },
-  btnTextOutline: { color: COLORS.text, fontWeight: '600', fontSize: 14 },
-  iconBtn: {
-    width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'transparent',
-  },
+    container: { flex: 1, padding: 20, backgroundColor: '#f0f2f5', alignItems: 'center' },
+    loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    title: { fontSize: 24, fontWeight: 'bold', marginBottom: 20, color: '#333' },
+    membersCard: {
+      backgroundColor: 'white',
+      borderRadius: 10,
+      padding: 15,
+      width: '100%',
+      maxHeight: '45%',
+      elevation: 3,
+      marginBottom: 20,
+    },
+    memberStatusCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: '#eee',
+    },
+    memberName: { flex: 1, fontSize: 16, fontWeight: '500', color: '#555' },
+    statusIndicator: { width: 12, height: 12, borderRadius: 6, marginRight: 8 },
+    statusText: { fontSize: 14, color: '#777' },
+    emptyText: { textAlign: 'center', marginTop: 10, color: '#777' },
+    inviteButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: 'tomato',
+      paddingVertical: 10,
+      paddingHorizontal: 20,
+      borderRadius: 20,
+      marginBottom: 15,
+    },
+    inviteButtonText: {
+      color: 'white',
+      fontSize: 16,
+      fontWeight: '600',
+      marginLeft: 8,
+    },
+    bottomActions: {
+      flexDirection: 'row',
+      justifyContent: 'space-around',
+      width: '100%',
+      marginBottom: 30,
+    },
+    actionButton: {
+      backgroundColor: 'white',
+      paddingVertical: 12,
+      paddingHorizontal: 25,
+      borderRadius: 25,
+      elevation: 2,
+    },
+    actionButtonText: { fontSize: 16, fontWeight: 'bold', color: '#555' },
+    chatButton: {
+      backgroundColor: 'white',
+      paddingVertical: 15,
+      paddingHorizontal: 30,
+      borderRadius: 30,
+      elevation: 4,
+    },
+    chatButtonText: { fontSize: 18, fontWeight: 'bold', color: 'tomato' },
 });
 
 export default GroupDetailScreen;
