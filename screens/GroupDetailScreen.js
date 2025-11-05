@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { auth, db } from '../firebaseConfig'; // Make sure db is imported
-import { doc, getDoc } from 'firebase/firestore'; // Import getDoc
+import { doc, getDoc, updateDoc, arrayUnion } from 'firebase/firestore'; // Import Firestore helpers
 
 const MemberStatusIndicator = ({ member }) => (
   <View style={styles.memberStatusCard}>
@@ -32,6 +32,10 @@ const GroupDetailScreen = ({ route, navigation }) => {
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const currentUser = auth.currentUser;
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [friendsList, setFriendsList] = useState([]);
+  const [selectedFriends, setSelectedFriends] = useState([]);
+  const [loadingFriends, setLoadingFriends] = useState(false);
 
   // --- MODIFIED: Fetch full member details from the IDs ---
   useEffect(() => {
@@ -74,8 +78,80 @@ const GroupDetailScreen = ({ route, navigation }) => {
       members: memberIds
     });
   };
-  const handleGroupChat = () => Alert.alert('Group Chat', 'Coming soon!');
-  const handleInvite = () => Alert.alert('Invite Member', 'Coming soon!');
+  const handleGroupChat = () => {
+    navigation.navigate('GroupChat', {
+      groupId,
+      groupName,
+      members: memberIds
+    });
+  };
+  const handleInvite = async () => {
+    // Open invite modal and load current user's friends
+    setShowInviteModal(true);
+    setLoadingFriends(true);
+    try {
+      if (!currentUser) throw new Error('Not authenticated');
+      const userDocRef = doc(db, 'users', currentUser.uid);
+      const userSnap = await getDoc(userDocRef);
+      const friendUIDs = userSnap.exists() ? userSnap.data().friends || [] : [];
+
+      // Fetch friend details, exclude those already in the group
+      const friendDetails = [];
+      for (const uid of friendUIDs) {
+        try {
+          // skip if already a group member
+          if (memberIds && memberIds.includes(uid)) continue;
+          const fRef = doc(db, 'users', uid);
+          const fSnap = await getDoc(fRef);
+          if (fSnap.exists()) {
+            friendDetails.push({ id: fSnap.id, ...fSnap.data() });
+          }
+        } catch (e) {
+          console.error('Error fetching friend', uid, e);
+        }
+      }
+      setFriendsList(friendDetails);
+    } catch (error) {
+      console.error('Error loading friends for invite:', error);
+      Alert.alert('Error', 'Could not load friends list.');
+      setShowInviteModal(false);
+    } finally {
+      setLoadingFriends(false);
+    }
+  };
+
+  const toggleFriendSelection = (friendId) => {
+    setSelectedFriends(prev => prev.includes(friendId) ? prev.filter(id => id !== friendId) : [...prev, friendId]);
+  };
+
+  const sendInvites = async () => {
+    if (selectedFriends.length === 0) {
+      Alert.alert('No selection', 'Please select one or more friends to invite.');
+      return;
+    }
+    try {
+      setLoadingFriends(true);
+      // Update each selected user's groupInvites and the group pendingRequests
+      const groupRef = doc(db, 'groups', groupId);
+      for (const friendId of selectedFriends) {
+        const friendRef = doc(db, 'users', friendId);
+        await updateDoc(friendRef, { groupInvites: arrayUnion(groupId) });
+      }
+      // also add pendingRequests on group doc
+      await updateDoc(groupRef, { pendingRequests: arrayUnion(...selectedFriends) });
+
+      Alert.alert('Invites sent', 'Group invites have been sent to selected friends.');
+      // close modal and reset
+      setShowInviteModal(false);
+      setSelectedFriends([]);
+      setFriendsList([]);
+    } catch (error) {
+      console.error('Error sending invites:', error);
+      Alert.alert('Error', 'Failed to send invites.');
+    } finally {
+      setLoadingFriends(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -118,6 +194,64 @@ const GroupDetailScreen = ({ route, navigation }) => {
       <TouchableOpacity style={styles.chatButton} onPress={handleGroupChat}>
         <Text style={styles.chatButtonText}>Open Group Chat</Text>
       </TouchableOpacity>
+
+      {/* Invite Modal */}
+      {showInviteModal && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Invite Friends</Text>
+              <TouchableOpacity onPress={() => { setShowInviteModal(false); setSelectedFriends([]); }}>
+                <Ionicons name="close" size={22} color="#333" />
+              </TouchableOpacity>
+            </View>
+
+            {loadingFriends ? (
+              <View style={{ padding: 20 }}><ActivityIndicator size="large" color="#000" /></View>
+            ) : (
+              <FlatList
+                data={friendsList}
+                keyExtractor={(item) => item.id}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={[styles.friendRow, selectedFriends.includes(item.id) && styles.friendRowSelected]}
+                    onPress={() => toggleFriendSelection(item.id)}
+                  >
+                    <View>
+                      <Text style={styles.memberName}>{item.name || item.email}</Text>
+                      <Text style={styles.memberSubgroup}>{item.subgroup || ''}</Text>
+                    </View>
+                    <View>
+                      {selectedFriends.includes(item.id) ? 
+                        <Ionicons name="checkmark-circle" size={22} color="#4CAF50" /> : 
+                        <Ionicons name="radio-button-off" size={22} color="#999" />
+                      }
+                    </View>
+                  </TouchableOpacity>
+                )}
+                ListEmptyComponent={<Text style={styles.emptyText}>No friends available to invite.</Text>}
+              />
+            )}
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity 
+                style={[styles.actionButton, { backgroundColor: '#e5e7eb' }]} 
+                onPress={() => { setShowInviteModal(false); setSelectedFriends([]); }}
+              >
+                <Text>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.actionButton, { backgroundColor: 'tomato' }]} 
+                onPress={sendInvites}
+              >
+                <Text style={{ color: '#fff' }}>
+                  {loadingFriends ? 'Sending...' : `Send (${selectedFriends.length})`}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      )}
     </View>
   );
 };
@@ -184,6 +318,44 @@ const styles = StyleSheet.create({
       elevation: 4,
     },
     chatButtonText: { fontSize: 18, fontWeight: 'bold', color: 'tomato' },
+    modalOverlay: {
+      position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+      backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', padding: 16,
+    },
+    modalCard: {
+      width: '100%', maxHeight: '80%', backgroundColor: '#fff', borderRadius: 12, padding: 12,
+    },
+    modalHeader: { 
+      flexDirection: 'row', 
+      justifyContent: 'space-between', 
+      alignItems: 'center', 
+      marginBottom: 8 
+    },
+    modalTitle: { 
+      fontSize: 18, 
+      fontWeight: '700' 
+    },
+    memberSubgroup: { 
+      fontSize: 13, 
+      color: '#666', 
+      marginTop: 2 
+    },
+    friendRow: { 
+      flexDirection: 'row', 
+      justifyContent: 'space-between', 
+      alignItems: 'center', 
+      paddingVertical: 12, 
+      borderBottomWidth: 1, 
+      borderBottomColor: '#eee' 
+    },
+    friendRowSelected: { 
+      backgroundColor: '#F0F7F4' 
+    },
+    modalActions: { 
+      flexDirection: 'row', 
+      justifyContent: 'space-between', 
+      marginTop: 12 
+    },
 });
 
 export default GroupDetailScreen;
