@@ -1,25 +1,27 @@
-import { MaterialIcons } from '@expo/vector-icons';
-import { addDoc, collection, doc, getDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+// screens/FriendsScreen.js
+
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
+  View,
+  Text,
   FlatList,
+  Alert,
+  StyleSheet,
+  Pressable,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialIcons } from '@expo/vector-icons';
+import { addDoc, collection, doc, getDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../firebaseConfig';
 
+// --- Main Screen ---
 const FriendsScreen = ({ navigation }) => {
-  // --- State ---
   const [friends, setFriends] = useState([]);
   const currentUser = auth.currentUser;
 
-  // --- Firebase Functions (now only fetches friends) ---
+  // --- Fetch user friends ---
   useEffect(() => {
     if (!currentUser) return;
 
@@ -28,15 +30,13 @@ const FriendsScreen = ({ navigation }) => {
       const users = [];
       for (const uid of uids) {
         const userDoc = await getDoc(doc(db, 'users', uid));
-        if (userDoc.exists()) {
-          users.push({ id: userDoc.id, ...userDoc.data() });
-        }
+        if (userDoc.exists()) users.push({ id: userDoc.id, ...userDoc.data() });
       }
       return users;
     };
 
-    const unsub = onSnapshot(doc(db, 'users', currentUser.uid), async (docSnapshot) => {
-      const userData = docSnapshot.data();
+    const unsub = onSnapshot(doc(db, 'users', currentUser.uid), async (docSnap) => {
+      const userData = docSnap.data();
       if (userData) {
         const friendUIDs = userData.friends || [];
         setFriends(await fetchUsersFromUIDs(friendUIDs));
@@ -46,7 +46,7 @@ const FriendsScreen = ({ navigation }) => {
     return () => unsub();
   }, [currentUser]);
 
-  // --- Handlers ---
+  // --- Actions ---
   const handlePing = async (friendId) => {
     try {
       await addDoc(collection(db, 'pings'), {
@@ -54,41 +54,46 @@ const FriendsScreen = ({ navigation }) => {
         to: friendId,
         timestamp: serverTimestamp(),
       });
-      Alert.alert('Success', 'Ping sent!');
-    } catch (error) {
+      Alert.alert('Ping sent!', 'Your friend has been notified.');
+    } catch (err) {
       Alert.alert('Error', 'Could not send ping.');
     }
   };
 
-  // --- Reusable UI Components ---
-  const IconButton = ({ onPress, icon }) => (
+  // --- Components ---
+  const IconButton = ({ icon, onPress }) => (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.iconBtn, pressed && styles.btnPressed]}
-      android_ripple={{ color: 'rgba(0,0,0,0.06)', borderless: true }}
+      style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.7 }]}
     >
-      <MaterialIcons name={icon} size={24} color={COLORS.text} />
+      <MaterialIcons name={icon} size={22} color={COLORS.text} />
     </Pressable>
   );
 
-  const Card = ({ children, style }) => <View style={[styles.card, style]}>{children}</View>;
-
-  // --- RENDERERS ---
-  const renderFriendItem = ({ item }) => (
-    <Card style={styles.itemCard}>
-      <View style={styles.itemLeft}>
-        <View style={[styles.avatar, styles.avatarBlue]}>
-          <Text style={[styles.avatarText, { color: '#0B1021' }]}>{(item.name || 'U')[0]?.toUpperCase()}</Text>
+  const FriendCard = ({ friend }) => (
+    <View style={styles.friendCard}>
+      <View style={styles.friendLeft}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>
+            {(friend.name || friend.email || '?')[0].toUpperCase()}
+          </Text>
         </View>
-        <View style={{ justifyContent: 'center' }}>
-          <Text style={styles.itemTitle}>{item.name || item.email}</Text>
+        <View>
+          <Text style={styles.friendName}>{friend.name || 'Unnamed User'}</Text>
+          <Text style={styles.friendEmail}>{friend.email}</Text>
         </View>
       </View>
-      <IconButton icon="near-me" onPress={() => handlePing(item.id)} />
-    </Card>
+      <Pressable
+        onPress={() => handlePing(friend.id)}
+        style={({ pressed }) => [styles.pingButton, pressed && { opacity: 0.8 }]}
+      >
+        <MaterialIcons name="near-me" size={18} color={COLORS.primaryText} />
+        <Text style={styles.pingButtonText}>Ping</Text>
+      </Pressable>
+    </View>
   );
 
-  // --- Main Return ---
+  // --- UI ---
   return (
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView
@@ -96,27 +101,33 @@ const FriendsScreen = ({ navigation }) => {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={styles.container}>
-          <View style={styles.headerRow}>
+          {/* Header */}
+          <View style={styles.header}>
             <Text style={styles.headerTitle}>Friends</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <IconButton icon="favorite-border" onPress={() => navigation.navigate('FriendRequests')} />
-              <IconButton icon="add" onPress={() => navigation.navigate('AddFriend')} />
+            <View style={styles.headerActions}>
+              <IconButton
+                icon="favorite-border"
+                onPress={() => navigation.navigate('FriendRequests')}
+              />
+              <IconButton icon="person-add-alt" onPress={() => navigation.navigate('AddFriend')} />
             </View>
           </View>
 
-          <View style={{ flex: 1 }}>
+          {/* Friend List */}
+          <View style={styles.listContainer}>
             <FlatList
               data={friends}
               keyExtractor={(item) => item.id}
-              renderItem={renderFriendItem}
+              renderItem={({ item }) => <FriendCard friend={item} />}
               ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
               ListEmptyComponent={
-                <View style={styles.emptyState}>
-                  <MaterialIcons name="person-outline" size={24} color="#9CA3AF" />
+                <View style={styles.emptyContainer}>
+                  <MaterialIcons name="person-outline" size={28} color={COLORS.subtext} />
                   <Text style={styles.emptyText}>Add friends to see them here</Text>
                 </View>
               }
-              contentContainerStyle={{ paddingTop: 8, paddingBottom: 8 }}
+              contentContainerStyle={{ paddingVertical: 8 }}
+              showsVerticalScrollIndicator={false}
             />
           </View>
         </View>
@@ -125,7 +136,7 @@ const FriendsScreen = ({ navigation }) => {
   );
 };
 
-// --- STYLES (copied for consistency) ---
+// --- Styles ---
 const COLORS = {
   bg: '#F7F7FB',
   card: '#FFFFFF',
@@ -137,63 +148,80 @@ const COLORS = {
   avatarBlue: '#BFDBFE',
 };
 const RADIUS = 16;
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
-  container: { flex: 1, paddingHorizontal: 16, paddingTop: 16, gap: 16 },
-  headerRow: {
+  container: { flex: 1, padding: 16, gap: 16 },
+
+  // Header
+  header: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  headerTitle: { fontSize: 22, fontWeight: '700', color: COLORS.text },
-  card: {
+  headerTitle: { fontSize: 24, fontWeight: '800', color: COLORS.text },
+  headerActions: { flexDirection: 'row', gap: 10 },
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: COLORS.border,
+  },
+
+  // Friend List
+  listContainer: { flex: 1 },
+  friendCard: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     backgroundColor: COLORS.card,
     borderRadius: RADIUS,
-    padding: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: COLORS.border,
     shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
     elevation: 2,
   },
-  itemCard: {
-    padding: 12,
+  friendLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: COLORS.avatarBlue,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontSize: 16, fontWeight: '700', color: COLORS.text },
+  friendName: { fontSize: 15, fontWeight: '600', color: COLORS.text },
+  friendEmail: { fontSize: 12, color: COLORS.subtext },
+
+  // Ping Button
+  pingButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 6,
+    backgroundColor: COLORS.primary,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
   },
-  itemLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  itemTitle: { fontSize: 15, fontWeight: '600', color: COLORS.text },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: COLORS.border,
+  pingButtonText: { color: COLORS.primaryText, fontSize: 14, fontWeight: '600' },
+
+  // Empty State
+  emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 60,
+    gap: 10,
   },
-  avatarBlue: { backgroundColor: COLORS.avatarBlue },
-  avatarText: { fontSize: 14, fontWeight: '700', color: COLORS.text },
-  emptyState: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 40,
-    gap: 8,
-  },
-  emptyText: { color: COLORS.subtext, fontSize: 14 },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: COLORS.border,
-    backgroundColor: 'transparent',
-  },
-  btnPressed: { transform: [{ scale: 0.98 }] },
+  emptyText: { color: COLORS.subtext, fontSize: 14, textAlign: 'center' },
 });
 
 export default FriendsScreen;
