@@ -6,15 +6,7 @@ import { getFirestore } from "firebase/firestore";
 import ReactNativeAsyncStorage from '@react-native-async-storage/async-storage'; // New import
 
 // Your web app's Firebase configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyAafWXP7S0E-A4iebeWpEVketHX9wo6-RY",
-  authDomain: "wyb-app-71bdd.firebaseapp.com",
-  projectId: "wyb-app-71bdd",
-  storageBucket: "wyb-app-71bdd.firebasestorage.app",
-  messagingSenderId: "679389575619",
-  appId: "1:679389575619:web:d253b220a83b8409cda576",
-  measurementId: "G-J2N30LGKSD"
-};
+// firebaseConfig here from there
 
 // Initialize Firebase App
 const app = initializeApp(firebaseConfig);
